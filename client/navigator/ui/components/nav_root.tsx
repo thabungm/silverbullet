@@ -272,6 +272,25 @@ export function NavRoot({
   const placeholder =
     segments?.[segmentIndex]?.placeholder ?? view?.meta.placeholder ?? "Filter";
   const noFilter = !!view?.meta.noFilter;
+  // The filter input stands for a listbox only while the body below is
+  // ListView's rows -- the same fall-through as the body's render, so never
+  // for a native body (the Workbench), content, a notice, a tree or a table.
+  // Focus never leaves the input, so pointing it at the highlighted row is
+  // what lets a screen reader follow the arrow keys.
+  const listShown =
+    !!view &&
+    !(view.notice && !error) &&
+    !fatalError &&
+    !NativeBody &&
+    !hasContent &&
+    !(isTreeMode && treeDisplay) &&
+    view.meta.mode !== "table";
+  // "No results" renders no listbox, so nothing may point into one.
+  const listOpen = listShown && listItems.length > 0;
+  // One panel per slot (panels.tsx), so the slot keeps these ids unique on
+  // the page; `useId` is unique only within one Preact root, and page
+  // widgets mount roots of their own.
+  const listId = `sb-nav-list-${slot}`;
   const helpText = segments?.[segmentIndex]?.helpText ?? view?.meta.helpText;
 
   // With segments, the dropdown shares their row; without, it gets its own.
@@ -391,6 +410,13 @@ export function NavRoot({
             inputMode={noFilter ? "none" : undefined}
             aria-label={
               noFilter ? (view?.meta.label ?? view?.meta.title) : undefined
+            }
+            role={listShown ? "combobox" : undefined}
+            aria-autocomplete={listShown ? "list" : undefined}
+            aria-expanded={listShown ? listOpen : undefined}
+            aria-controls={listOpen ? listId : undefined}
+            aria-activedescendant={
+              listOpen ? `${listId}-${activeIndex}` : undefined
             }
             value={phrase}
             onInput={(e) => {
@@ -708,15 +734,18 @@ export function NavRoot({
             hasIcon={!!view.meta.hasRowIcon}
             readOnly={readOnly}
             phrase={trimmedPhrase ? rankPhrase : undefined}
+            listId={listId}
+            listLabel={view.meta.title || placeholder}
             createRow={
               createIndex < 0
                 ? undefined
-                : (selected) => (
+                : (selected, id) => (
                     <CreateRow
                       phrase={trimmedPhrase}
                       icon={view.createIcon}
                       hasIcon={!!view.meta.hasRowIcon}
                       selected={selected}
+                      id={id}
                       elRef={selected ? createRef : undefined}
                       onClick={() => void cmd.runCreate()}
                     />

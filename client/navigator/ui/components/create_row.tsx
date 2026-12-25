@@ -17,6 +17,7 @@ export function CreateRow({
   selected,
   pinned,
   folder,
+  id,
   elRef,
   onClick,
 }: {
@@ -27,6 +28,11 @@ export function CreateRow({
   pinned?: boolean;
   /** Creating makes a folder rather than a page. */
   folder?: boolean;
+  /**
+   * Set when the row sits in a listbox: makes it one of its options. The
+   * tree's pinned row and the table's row get none.
+   */
+  id?: string;
   elRef?: Ref<HTMLDivElement>;
   onClick: () => void;
 }) {
@@ -38,6 +44,9 @@ export function CreateRow({
         (pinned ? " sb-nav-create-pinned" : "") +
         (selected ? " sb-nav-selected" : "")
       }
+      id={id}
+      role={id ? "option" : undefined}
+      aria-selected={id ? selected : undefined}
       onClick={onClick}
     >
       {(hasIcon || icon) &&
