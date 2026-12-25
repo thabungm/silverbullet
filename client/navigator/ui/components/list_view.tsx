@@ -20,6 +20,8 @@ export function ListView({
   readOnly,
   phrase,
   createRow,
+  listId,
+  listLabel,
   onSelect,
   onAction,
 }: {
@@ -41,7 +43,16 @@ export function ListView({
    * appending: it belongs *second*, under the best match, so one ArrowDown
    * from the top row means "create it instead".
    */
-  createRow?: (selected: boolean) => ComponentChildren;
+  createRow?: (selected: boolean, id?: string) => ComponentChildren;
+  /**
+   * Makes the list a listbox the filter input points into: the container
+   * takes this id and each row `${listId}-${index}`, so a screen reader
+   * follows the highlight while focus stays in the input. Unset, the markup
+   * stays plain.
+   */
+  listId?: string;
+  /** The listbox's accessible name, alongside `listId`. */
+  listLabel?: string;
   onSelect?: (index: number) => void;
   onAction: (index: number, actionIndex: number) => void;
 }) {
@@ -49,6 +60,7 @@ export function ListView({
   // Which row's actions are mounted besides the selected one's. Outside the
   // render tree (see hover.ts), and delegated rather than a listener per row.
   const hover = useMemo(() => new HoverTracker(), []);
+  const optionId = (i: number) => (listId ? `${listId}-${i}` : undefined);
 
   /** The row a DOM node sits in, by identity -- never by position. */
   const rowAt = (node: Element | null | undefined) => {
@@ -79,18 +91,24 @@ export function ListView({
   return (
     <div
       className="sb-nav-list"
+      id={listId}
+      role={listId ? "listbox" : undefined}
+      aria-label={listLabel}
       onPointerOver={(e) => hover.track(e, rowAt)}
       onPointerLeave={() => hover.set(undefined)}
     >
       {rows.map((entry, i) =>
         entry === undefined ? (
-          <Fragment key="create">{createRow?.(i === selectedIndex)}</Fragment>
+          <Fragment key="create">
+            {createRow?.(i === selectedIndex, optionId(i))}
+          </Fragment>
         ) : (
           <RowItem
             key={i}
             client={client}
             row={entry.row}
             index={i}
+            id={optionId(i)}
             selected={i === selectedIndex}
             actions={actions}
             actionIcons={actionIcons}

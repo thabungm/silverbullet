@@ -137,6 +137,90 @@ export async function expectNavInputFocused(
   }).toPass();
 }
 
+/** What a screen reader is told is highlighted in a panel's list. */
+export type ActiveOption = {
+  /** The active option's `.sb-nav-primary` text; null when the input names none. */
+  primary: string | null;
+  /** Its whole text: primary, description and chips ("Create"). */
+  text: string | null;
+  /** Its position among the panel's options (the create row included); -1 when none. */
+  position: number;
+  /** Whether it is the create row. */
+  create: boolean;
+  /** How many options the panel has. */
+  options: number;
+  /** Every way the announcement disagrees with the visible highlight. */
+  problems: string[];
+};
+
+/**
+ * Reads the row a panel's filter input names as its active descendant --
+ * what a screen reader announces while focus stays in the input -- and
+ * checks it against the visible highlight: an option of the listbox the
+ * input controls, inside the same panel, aria-selected, the panel's one
+ * selected option and its `.sb-nav-selected` row. Reads the DOM once, so
+ * wrap it in `expect.poll`.
+ */
+export function activeOption(
+  page: Page,
+  panelSelector: string = NAV_MODAL_ROOT,
+): Promise<ActiveOption> {
+  return page.evaluate((sel) => {
+    const panel = document.querySelector(sel);
+    const input = panel?.querySelector("input.sb-nav-input");
+    const options = [...(panel?.querySelectorAll('[role="option"]') ?? [])];
+    const none = {
+      primary: null,
+      text: null,
+      position: -1,
+      create: false,
+      options: options.length,
+    };
+    if (!panel || !input) return { ...none, problems: [`no panel ${sel}`] };
+    const activeId = input.getAttribute("aria-activedescendant");
+    if (!activeId) return { ...none, problems: [] };
+    const problems: string[] = [];
+    if (input.getAttribute("role") !== "combobox") {
+      problems.push("input is not a combobox");
+    }
+    if (input.getAttribute("aria-expanded") !== "true") {
+      problems.push("combobox is not expanded");
+    }
+    const active = document.getElementById(activeId);
+    if (!active) {
+      return { ...none, problems: [...problems, `missing #${activeId}`] };
+    }
+    const listId = input.getAttribute("aria-controls");
+    const list = listId ? document.getElementById(listId) : null;
+    if (!list?.contains(active) || list.getAttribute("role") !== "listbox") {
+      problems.push("not inside the controlled listbox");
+    }
+    if (!panel.contains(active)) problems.push("outside its own panel");
+    if (active.getAttribute("role") !== "option") {
+      problems.push("not an option");
+    }
+    if (active.getAttribute("aria-selected") !== "true") {
+      problems.push("not aria-selected");
+    }
+    if (!active.classList.contains("sb-nav-selected")) {
+      problems.push("not the highlighted row");
+    }
+    const selected = panel.querySelectorAll(
+      '[role="option"][aria-selected="true"]',
+    ).length;
+    if (selected !== 1) problems.push(`${selected} selected options`);
+    return {
+      primary:
+        active.querySelector(".sb-nav-primary")?.textContent?.trim() ?? null,
+      text: active.textContent?.trim() ?? null,
+      position: options.indexOf(active),
+      create: active.classList.contains("sb-nav-create"),
+      options: options.length,
+      problems,
+    };
+  }, panelSelector);
+}
+
 export async function closePicker(page: Page) {
   await page.keyboard.press("Escape");
   await expect(page.locator(".sb-modal")).toBeHidden();
