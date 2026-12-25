@@ -566,3 +566,62 @@ test("Markdown table cells with long text are marked to wrap", () => {
   expect(html).toContain("<td>Shed</td>");
   expect(html).toContain('<td data-table-cell-wrap="">Ask about');
 });
+
+function renderCallout(text: string): string {
+  return renderMarkdownToHtml(parse(extendedMarkdownLanguage, text), {
+    failOnUnknown: true,
+  });
+}
+
+test("a bold-type callout renders as a callout quote (render-admonitions-in-html AC1)", () => {
+  const html = renderCallout(
+    "> **Warning** Mind the gap\n> Keep clear of the doors",
+  );
+  expect(html).toContain(
+    '<blockquote class="sb-admonition" admonition="warning">',
+  );
+  const title =
+    '<span class="sb-admonition-title"><span class="sb-admonition-type"><strong>Warning</strong></span> Mind the gap</span><br/>';
+  expect(html).toContain(title);
+  expect(html.indexOf("Keep clear of the doors")).toBeGreaterThan(
+    html.indexOf(title),
+  );
+});
+
+test("a GitHub-style callout renders as a callout quote (render-admonitions-in-html AC2)", () => {
+  const html = renderCallout("> [!TIP] Try this\n> A tip body");
+  expect(html).toContain('admonition="tip"');
+  expect(html).toContain(
+    '<span class="sb-admonition-type"><span>[!TIP]</span></span> Try this</span>',
+  );
+  expect(renderCallout("> [!note]\n> Body only")).toContain(
+    '<span class="sb-admonition-title"><span class="sb-admonition-type"><span>[!note]</span></span></span><br/> Body only',
+  );
+});
+
+test("ordinary quotes render as before (render-admonitions-in-html AC3)", () => {
+  expect(renderCallout("> A plain quote")).toBe(
+    '<blockquote> <span class="p">A plain quote</span></blockquote>',
+  );
+  expect(renderCallout("> plain first line\n> **note** later")).not.toMatch(
+    /sb-admonition/,
+  );
+  // Markup only: the CSS gives the callout look only to types with a colour
+  expect(renderCallout("> **Ada said:** hello there")).toContain(
+    '<blockquote class="sb-admonition" admonition="ada said:">',
+  );
+});
+
+test.each([["- > **note** In a list"], ["See below.\n> **note** After text"]])(
+  "a callout is detected in %j",
+  (text) => {
+    expect(renderCallout(text)).toContain('admonition="note"');
+  },
+);
+
+test("callout types are attribute-escaped", () => {
+  const html = renderCallout('> **x" onclick="alert(1)** y');
+  expect(html).toContain('admonition="x&quot; onclick=&quot;alert(1)"');
+  expect(html).not.toMatch(/ onclick="/);
+  expect(renderCallout("> **<b>** y")).toContain('admonition="&lt;b&gt;"');
+});

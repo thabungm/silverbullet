@@ -20,6 +20,7 @@ import {
 } from "@silverbulletmd/silverbullet/lib/tree";
 import type { PageMeta } from "@silverbulletmd/silverbullet/type/index";
 import * as TagConstants from "../../plugs/index/constants.ts";
+import { extractAdmonitionFields } from "../codemirror/syntax/admonition.ts";
 import { parseHtmlTag } from "../codemirror/syntax/html_element.ts";
 import { iconSvg } from "../../plug-api/ui/icons/registry.ts";
 import { pageByPath } from "../lib/page_meta.ts";
@@ -180,6 +181,86 @@ function posPreservingRender(
   return tag;
 }
 
+// A quote whose first line starts with `**type**` or `[!type]` is a callout
+// (admonition), matched as the editor matches it (admonition.ts) but on the
+// first line only. It keeps the editor's selectors, by which the built-in
+// and Space Style types are styled: the marker in .sb-admonition-type (its
+// contents give way to the type's icon) and the first line in
+// .sb-admonition-title. Null (a plain quote) when the first paragraph does
+// not start with the marker.
+function renderAdmonition(source: string, body: Tag[]): Tag | null {
+  const firstLine = source.split("\n", 1)[0];
+  const fields = extractAdmonitionFields(firstLine);
+  if (!fields) {
+    return null;
+  }
+  const paragraph = body.find((tag) => typeof tag !== "string");
+  if (
+    typeof paragraph !== "object" ||
+    paragraph.attrs?.class !== "p" ||
+    typeof paragraph.body === "string"
+  ) {
+    return null;
+  }
+  const [first, ...rest] = paragraph.body;
+  const markerStart = 1 + fields.preSpaces.length; // after ">" and spaces
+  const markerEnd =
+    firstLine.length - fields.admonitionTitle.length - fields.postSpaces.length;
+  let marker: Tag;
+  let afterMarker: Tag[];
+  if (firstLine.startsWith("**", markerStart)) {
+    if (typeof first !== "object" || first.name !== "strong") {
+      return null;
+    }
+    marker = first;
+    afterMarker = rest;
+  } else {
+    // `[!type]` parses as a link without a destination, rendered as its text
+    const markerText = firstLine.slice(markerStart, markerEnd);
+    if (typeof first !== "string" || !first.startsWith(markerText)) {
+      return null;
+    }
+    marker = { name: "span", body: markerText };
+    afterMarker = [first.slice(markerText.length), ...rest];
+  }
+  // The title runs to the end of the first line (a newline or a hard break)
+  const title: Tag[] = [];
+  const remaining: Tag[] = [];
+  for (const item of afterMarker) {
+    if (remaining.length) {
+      remaining.push(item);
+    } else if (typeof item === "string" && item.includes("\n")) {
+      const lineEnd = item.indexOf("\n");
+      title.push(item.slice(0, lineEnd));
+      remaining.push(item.slice(lineEnd));
+    } else if (typeof item !== "string" && item.name === "br") {
+      remaining.push(item);
+    } else {
+      title.push(item);
+    }
+  }
+  paragraph.body = [
+    {
+      name: "span",
+      attrs: { class: "sb-admonition-title" },
+      body: [
+        {
+          name: "span",
+          attrs: { class: "sb-admonition-type" },
+          body: [marker],
+        },
+        ...title,
+      ],
+    },
+    ...remaining,
+  ];
+  return {
+    name: "blockquote",
+    attrs: { class: "sb-admonition", admonition: fields.admonitionType },
+    body,
+  };
+}
+
 function render(t: ParseTree, options: MarkdownRenderOptions = {}): Tag | null {
   if (t.type?.endsWith("Mark") || t.type?.endsWith("Delimiter")) {
     return null;
@@ -259,11 +340,12 @@ function render(t: ParseTree, options: MarkdownRenderOptions = {}): Tag | null {
       return null;
     case "CodeText":
       return t.children![0].text!;
-    case "Blockquote":
-      return {
-        name: "blockquote",
-        body: cleanTags(mapRender(t.children!)),
-      };
+    case "Blockquote": {
+      const body = cleanTags(mapRender(t.children!));
+      return (
+        renderAdmonition(renderToText(t), body) ?? { name: "blockquote", body }
+      );
+    }
     case "HardBreak":
       return {
         name: "br",
