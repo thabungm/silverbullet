@@ -390,3 +390,74 @@ html[data-markdown-syntax-rendering="on"] {
   --admonition-icon: url('data:image/svg+xml,<svg  width="16" height="16" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-check-circle"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>');
   --admonition-color: var(--tone-success);
 }
+// Callouts in rendered Markdown: transclusions, Lua widgets, hover and
+// completion help, and navigator panels. markdown_render.ts emits
+// <blockquote class="sb-admonition" admonition="type">; the editor's callout
+// lines are styled in editor.scss. Only a type that defines
+// --admonition-color (the built-in types above, or one added in Space Style)
+// gets the callout look: any other quote that starts with a bold word keeps
+// the plain quote look of the place it is shown in.
+
+// 1 when the quote's type defines --admonition-color, 0 otherwise. A colour is
+// not a <number>, so with a colour the declaration below is invalid at
+// computed-value time and the property keeps its initial 1; without one, the
+// var() fallback gives 0.
+@property --sb-admonition-styled {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+blockquote.sb-admonition {
+  --sb-admonition-styled: var(--admonition-color, 0);
+  // Invalid without a colour, so var(--sb-admonition-tint, …) falls back
+  --sb-admonition-tint: color-mix(in srgb, var(--admonition-color) 8%, transparent);
+  border-left: calc(var(--sb-admonition-styled) * 4px) solid var(--admonition-color, currentColor);
+  padding: calc(var(--sb-admonition-styled) * 8px) calc(var(--sb-admonition-styled) * 14px)
+    calc(var(--sb-admonition-styled) * 8px) calc(var(--sb-admonition-styled) * 12px);
+  border-radius: 0 var(--ui-radius-lg) var(--ui-radius-lg) 0;
+  background-color: var(--sb-admonition-tint, transparent);
+
+  .sb-admonition-title {
+    // The tint covers the whole callout here, not a band behind the title
+    background-color: transparent;
+    color: color-mix(in oklab, var(--admonition-color), currentColor 25%);
+  }
+
+  // The icon, as in editor.scss (whose rules only reach inside the editor)
+  .sb-admonition-type::before {
+    margin-right: 0.35em;
+    content: "";
+    mask: var(--admonition-icon) no-repeat;
+    -webkit-mask: var(--admonition-icon) no-repeat;
+    mask-size: cover;
+    -webkit-mask-size: cover;
+    --admonition-width: 1.1em;
+    width: 0em;
+    height: 1.1em;
+    display: inline-flex;
+    vertical-align: middle;
+  }
+}
+
+// Panels draw a plain quote with a 3px bar and an indent
+.sb-nav-root .sb-nav-content blockquote.sb-admonition {
+  border-left-width: calc(3px + var(--sb-admonition-styled) * 1px);
+  border-left-color: var(--admonition-color, var(--ui-surface-border-color));
+  padding: calc(var(--sb-admonition-styled) * 8px) calc(var(--sb-admonition-styled) * 14px)
+    calc(var(--sb-admonition-styled) * 8px) calc(0.6em + var(--sb-admonition-styled) * 6px);
+}
+
+// A bottom widget draws a quote as a card (editor.scss)
+#sb-main .cm-editor .sb-lua-bottom-widget blockquote.sb-admonition {
+  border-left-width: calc(1px + var(--sb-admonition-styled) * 3px);
+  border-left-color: var(--admonition-color, var(--editor-widget-background-color));
+  background-color: var(--sb-admonition-tint, var(--editor-widget-background-color));
+}
+
+// One-line rows flatten a quote into the row text (_page_widget.scss)
+.sb-page-widget-row blockquote.sb-admonition {
+  border: 0;
+  padding: 0;
+  background-color: transparent;
+}

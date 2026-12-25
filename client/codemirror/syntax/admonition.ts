@@ -32,7 +32,9 @@ type AdmonitionFields = {
 // > [!note] I am an Admonition Title
 // > admonition text
 
-function extractAdmonitionFields(rawText: string): AdmonitionFields | null {
+export function extractAdmonitionFields(
+  rawText: string,
+): AdmonitionFields | null {
   const regexResults = rawText.match(ADMONITION_REGEX);
 
   if (regexResults) {

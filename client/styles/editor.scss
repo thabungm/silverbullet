@@ -1384,7 +1384,8 @@ $comment-border: 1px;
     }
   }
 
-  .sb-admonition {
+  // Editor lines only: rendered Markdown in widgets draws callouts as <blockquote> (theme.scss)
+  :where(.cm-line).sb-admonition {
     // Override the inline quote indent: the admonition border replaces its marker.
     --sb-quote-indent: 0px !important;
     border-left-width: 4px !important;
@@ -1406,7 +1407,7 @@ $comment-border: 1px;
     }
   }
 
-  .sb-admonition-title {
+  :where(.cm-line).sb-admonition-title {
     background-color: color-mix(in srgb, var(--admonition-color) 8%, transparent);
     border-top-right-radius: var(--ui-radius-lg);
     padding-top: 8px;
@@ -1414,7 +1415,7 @@ $comment-border: 1px;
     color: color-mix(in oklab, var(--admonition-color), var(--root-color) 25%);
   }
 
-  .sb-admonition:not(:has(+ .sb-admonition:not(.sb-admonition-title))) {
+  :where(.cm-line).sb-admonition:not(:has(+ .sb-admonition:not(.sb-admonition-title))) {
     border-bottom-right-radius: var(--ui-radius-lg);
     padding-bottom: 8px;
   }
