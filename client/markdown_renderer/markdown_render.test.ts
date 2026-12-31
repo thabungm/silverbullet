@@ -79,6 +79,23 @@ test.each([
   },
 );
 
+test("data:image markdown images render as img through the sanitizer", () => {
+  vi.stubGlobal("document", mediaTestDocument());
+  try {
+    const html = renderMarkdownToHtml(
+      parse(
+        extendedMarkdownLanguage,
+        "![SQLite (FTS5 + vec)](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=)",
+      ),
+    );
+    expect(html).toContain('src="data:image/png;base64,');
+    expect(html).toContain('alt="SQLite (FTS5 + vec)"');
+    expect(html).not.toContain("![");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 test("live PDF transclusions preserve their object element", () => {
   vi.stubGlobal("document", mediaTestDocument());
   try {

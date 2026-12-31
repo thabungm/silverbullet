@@ -33,6 +33,7 @@ Media can also be embedded using the [[#Linking]] syntax, but prefixed with an `
 
 * `![alternate text](image.png)`
 * `![[image.png]]`
+* `![alternate text](data:image/png;base64,…)`: images inlined as a data URL (for example pasted from another app). Only image data is shown this way.
 
 These follow the same relative/absolute path rules as links described before.
 

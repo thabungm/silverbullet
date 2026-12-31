@@ -98,6 +98,53 @@ test("custom protocols are allowed only in clickable links", () => {
   }
 });
 
+test("data: pictures are allowed only as img sources", () => {
+  for (const url of [
+    "data:image/png;base64,AAAA",
+    "DATA:IMAGE/SVG+XML,<svg/>",
+    " data:image/gif;base64,R0lG",
+    "data:image\n/png;base64,AAAA",
+  ]) {
+    for (const name of ["img", "IMG"]) {
+      expect(sanitizeTag({ name, attrs: { src: url }, body: [] })).toEqual({
+        name,
+        body: [],
+        attrs: { src: url },
+      });
+    }
+    for (const [name, attr] of [
+      ["a", "href"],
+      ["form", "action"],
+      ["link", "href"],
+      ["video", "src"],
+      ["audio", "src"],
+      ["source", "src"],
+      ["input", "src"],
+      ["image", "xlink:href"],
+      ["img", "formaction"],
+    ]) {
+      expect(sanitizeTag({ name, attrs: { [attr]: url }, body: [] })).toEqual({
+        name,
+        body: [],
+        attrs: {},
+      });
+    }
+  }
+  for (const url of [
+    "data:text/html,x",
+    "data:,x",
+    "data:application/pdf;base64,AA",
+    "data:imagex/png,AA",
+    "data:image,AA",
+  ]) {
+    expect(sanitizeTag({ name: "img", attrs: { src: url }, body: [] })).toEqual(
+      { name: "img", body: [], attrs: {} },
+    );
+  }
+  expect(isSafeUrl("data:image/png;base64,AAAA")).toBe(false);
+  expect(isSafeUrl("data:image/png;base64,AAAA", true)).toBe(false);
+});
+
 test("clickable links reject browser and executable protocols", () => {
   for (const url of [
     "javascript:alert(1)",

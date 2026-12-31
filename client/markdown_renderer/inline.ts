@@ -20,7 +20,7 @@ import {
   renderToText,
   replaceNodesMatchingAsync,
 } from "@silverbulletmd/silverbullet/lib/tree";
-import { getMediaMimeType } from "../lib/media_mime.ts";
+import { getDataUrlMimeType, getMediaMimeType } from "../lib/media_mime.ts";
 import type { CustomSyntaxSpec } from "../markdown_parser/custom_syntax.ts";
 import { parse } from "../markdown_parser/parse_tree.ts";
 import { buildExtendedMarkdownLanguage } from "../markdown_parser/parser.ts";
@@ -267,6 +267,11 @@ export function getMimeTypeFromUrl(
   allowExternal: boolean,
 ): string | null {
   if (!isLocalURL(url) && allowExternal) {
+    // Data URLs have no file extension; only pictures may be embedded from them.
+    const dataMimeType = getDataUrlMimeType(url);
+    if (dataMimeType !== null) {
+      return dataMimeType.startsWith("image/") ? dataMimeType : null;
+    }
     const extension = URL.parse(url)?.pathname.split(".").pop();
     if (extension) {
       return getMediaMimeType(extension);
