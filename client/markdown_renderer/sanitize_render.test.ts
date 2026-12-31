@@ -57,3 +57,18 @@ test("application links survive Markdown rendering", () => {
     expect(render(`[Open item](${url})`)).toContain(`href="${url}"`);
   }
 });
+
+test("raw img with a data:image src keeps it", () => {
+  const html = render(
+    '<img alt="SQLite (FTS5 + vec)" src="data:image/png;base64,AAAA">',
+  );
+  expect(html).toContain('src="data:image/png;base64,AAAA"');
+});
+
+test("data: links and non-image data sources are still stripped", () => {
+  const html = render(
+    '<a href="data:image/png;base64,AAAA">x</a> <img src="data:text/html,x">',
+  );
+  expect(html).not.toContain('href="data:');
+  expect(html).not.toContain('src="data:');
+});

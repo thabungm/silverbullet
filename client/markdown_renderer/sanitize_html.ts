@@ -1,3 +1,4 @@
+import { getDataUrlMimeType } from "../lib/media_mime.ts";
 import { Fragment, type Tag } from "./html_render.ts";
 
 // Elements whose mere presence executes code or embeds a foreign document.
@@ -33,9 +34,20 @@ const BROWSER_SCHEMES = new Set([
   "view-source",
 ]);
 
-export function isSafeUrl(url: string, allowApplicationLinks = false): boolean {
+function stripUrlControlChars(url: string): string {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional — strip the control chars (0x00-0x1F) that browsers remove from URLs before scheme resolution, so obfuscated `java\tscript:` etc. cannot slip past the scheme check.
-  const stripped = url.replace(/[\t\n\r\x00-\x1f]/g, "");
+  return url.replace(/[\t\n\r\x00-\x1f]/g, "");
+}
+
+// An <img> shows a data: picture without running any script inside it (SVG included).
+function isDataImageUrl(url: string): boolean {
+  return (
+    getDataUrlMimeType(stripUrlControlChars(url))?.startsWith("image/") ?? false
+  );
+}
+
+export function isSafeUrl(url: string, allowApplicationLinks = false): boolean {
+  const stripped = stripUrlControlChars(url);
   const m = /^\s*([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(stripped);
   if (!m) {
     return true; // no scheme → relative/anchor/local
@@ -69,7 +81,12 @@ export function sanitizeTag(tag: Tag): Tag {
       if (
         URL_ATTRS.has(k) &&
         typeof value === "string" &&
-        !isSafeUrl(value, tag.name.toLowerCase() === "a" && k === "href")
+        !isSafeUrl(value, tag.name.toLowerCase() === "a" && k === "href") &&
+        !(
+          tag.name.toLowerCase() === "img" &&
+          k === "src" &&
+          isDataImageUrl(value)
+        )
       ) {
         continue; // unsafe URL scheme
       }

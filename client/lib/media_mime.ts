@@ -67,3 +67,12 @@ export function getMediaMimeType(extOrFilename: string): string | null {
   const ext = lastDot >= 0 ? trimmed.slice(lastDot + 1) : trimmed;
   return Object.hasOwn(MIME_BY_EXTENSION, ext) ? MIME_BY_EXTENSION[ext] : null;
 }
+
+/**
+ * Returns the lowercased media type a `data:` URL declares
+ * (`data:image/png;base64,…` → `image/png`), or null when `url` is not a data URL.
+ */
+export function getDataUrlMimeType(url: string): string | null {
+  const match = /^\s*data:([^;,]*)/i.exec(url);
+  return match ? match[1].trim().toLowerCase() : null;
+}
